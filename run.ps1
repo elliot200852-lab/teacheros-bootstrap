@@ -1,0 +1,188 @@
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# TeacherOS Bootstrap — 主流程（Windows）
+# 由 bootstrap.ps1 clone 後呼叫；也可在 clone 後直接： .\run.ps1 [-DryRun]
+#
+#   -DryRun          只印出每一步會做什麼，不實際安裝/clone/登入
+#   -NoInteractive   全程用預設值，不發問（AI / CI 用）
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+param(
+  [switch]$DryRun,
+  [switch]$NoInteractive
+)
+$ErrorActionPreference = "Stop"
+if ($DryRun)        { $env:TOS_DRYRUN = "1" }
+if ($NoInteractive) { $env:TOS_NONINTERACTIVE = "1" }
+
+. (Join-Path $PSScriptRoot "lib\common.ps1")
+. (Join-Path $PSScriptRoot "lib\detect-os.ps1")
+
+Detect-OS
+if (Is-DryRun) { Write-Warn2 "DRY-RUN 模式：以下只是「會執行的指令」，不會真的動到系統。" }
+Write-Step "TeacherOS Bootstrap — 偵測到 $global:TOS_OS"
+Ensure-PkgManager
+
+# ── Layer 10：基礎工具（裝/升到最新）────────────────────────
+function Ensure-Tool-Win($name, $cmd, $wingetId, $scoopName = $null) {
+  if ((Have $cmd) -and -not (Is-DryRun)) {
+    Write-OK "$name 已安裝（嘗試升級到最新）"
+    Run-Soft "winget upgrade --id $wingetId -e --accept-source-agreements --accept-package-agreements"
+  } else {
+    Write-Info "安裝 $name（最新版）…"
+    if (Have winget)               { Run-Soft "winget install --id $wingetId -e --accept-source-agreements --accept-package-agreements" }
+    elseif ($scoopName -and (Have scoop)) { Run-Soft "scoop install $scoopName" }
+    elseif (Is-DryRun)             { Run-Soft "winget install --id $wingetId -e --accept-source-agreements --accept-package-agreements" }
+    else                           { Write-Warn2 "無套件管理器，請手動安裝 $name" }
+  }
+}
+
+function Install-BaseTools {
+  Write-Step "Layer 10 — 基礎工具（裝最新版）"
+  Ensure-Tool-Win "Git"        "git"    "Git.Git"                 "git"
+  Ensure-Tool-Win "Python 3"   "python" "Python.Python.3.12"      "python"
+  Ensure-Tool-Win "Node.js"    "node"   "OpenJS.NodeJS.LTS"       "nodejs-lts"
+  Ensure-Tool-Win "GitHub CLI" "gh"     "GitHub.cli"              "gh"
+  Ensure-Tool-Win "Pandoc"     "pandoc" "JohnMacFarlane.Pandoc"   "pandoc"
+  Write-Info "Python 套件：pyyaml"
+  Run-Soft "python -m pip install --upgrade pyyaml"
+}
+
+# ── Layer 20：GitHub 存取 ───────────────────────────────────
+function Setup-GitHubAccess {
+  Write-Step "Layer 20 — GitHub 存取（git 身份 + gh 登入）"
+  if (-not (git config --global user.name)) {
+    $n = Ask-Value "請輸入你的姓名（git 用）："
+    if ($n) { Run-Soft "git config --global user.name `"$n`"" }
+  }
+  if (-not (git config --global user.email)) {
+    Write-Warn2 "你的 Email 必須與管理員登記的「完全一致」，否則無法對到你的 workspace。"
+    $e = Ask-Value "請輸入你的 Email："
+    if ($e) { Run-Soft "git config --global user.email `"$e`"" }
+  }
+  Write-OK "git 身份：$(git config --global user.name) <$(git config --global user.email)>"
+  $logged = $false
+  if (-not (Is-DryRun)) { gh auth status 2>$null; $logged = ($LASTEXITCODE -eq 0) }
+  if ($logged) { Write-OK "GitHub CLI 已登入" }
+  else {
+    Write-Info "需要登入 GitHub（會開瀏覽器；一律 HTTPS，永不使用 SSH 金鑰）"
+    Run-Soft "gh auth login --hostname github.com --git-protocol https --web"
+  }
+}
+
+# ── Layer 25：選 AI 並安裝 ──────────────────────────────────
+function Install-Agent-Win($choice) {
+  switch ($choice) {
+    "claude-code" {
+      Write-Step "安裝 Claude Code（給 Claude 使用者）"
+      if ((Have claude) -and -not (Is-DryRun)) { Write-OK "Claude Code 已安裝" }
+      else { Run-Soft "irm https://claude.ai/install.ps1 | iex"; Write-Info "（或 npm install -g @anthropic-ai/claude-code）" }
+      Write-Info "首次啟動瀏覽器登入： claude"
+      if (Confirm-Yes "要幫 Claude Code 加上 GitHub MCP 嗎？（選用）") {
+        Run-Soft "claude mcp add github -- npx -y @modelcontextprotocol/server-github"
+      }
+      Write-OK "Claude Code 完成。THOS 內的 CLAUDE.md 會自動生效。"
+    }
+    "codex" {
+      Write-Step "安裝 OpenAI Codex CLI（給 ChatGPT 使用者）"
+      if ((Have codex) -and -not (Is-DryRun)) { Write-OK "Codex 已安裝" }
+      else { Run-Soft "npm install -g @openai/codex" }
+      Write-Info "登入： codex（ChatGPT 帳號或 API key）"
+      Write-OK "Codex 完成。THOS 內的 AGENTS.md 會自動生效。"
+    }
+    "antigravity" {
+      Write-Step "安裝 Google Antigravity（給 Gemini 使用者）"
+      Write-Info "Antigravity 是桌面 App（非 CLI）。"
+      Run-Soft "winget install Google.Antigravity -e --accept-source-agreements --accept-package-agreements"
+      Write-Info "若 winget 沒有此 ID，請到 https://antigravity.google/ 手動下載，並在 App 內用 Google 帳號登入。"
+      Write-OK "Antigravity 指引完成。THOS 內的 GEMINI.md 會自動生效。"
+    }
+    "manual" { Write-Info "略過 AI 工具安裝（純手動）。" }
+  }
+}
+
+function Choose-AI {
+  Write-Step "Layer 25 — 選擇你的 AI 工具"
+  Write-Host "    1) Claude Code   （給 Claude 使用者）"
+  Write-Host "    2) Codex         （給 ChatGPT 使用者）"
+  Write-Host "    3) Antigravity   （給 Gemini 使用者）"
+  Write-Host "    4) 不指定 / 純手動"
+  $c = Ask-Value "請輸入 1-4：" "1"
+  switch ($c) {
+    "2" { $global:AI_CHOICE = "codex" }
+    "3" { $global:AI_CHOICE = "antigravity" }
+    "4" { $global:AI_CHOICE = "manual" }
+    default { $global:AI_CHOICE = "claude-code" }
+  }
+  Write-OK "已選擇：$global:AI_CHOICE"
+  Install-Agent-Win $global:AI_CHOICE
+}
+
+# ── Layer 30：clone THOS ────────────────────────────────────
+function Clone-TeacherOS {
+  Write-Step "Layer 30 — 下載 TeacherOS"
+  $default = if ($env:TEACHEROS_DIR) { $env:TEACHEROS_DIR } else { Join-Path $HOME "TeacherOS\waldorf-teacher-os" }
+  $global:THOS_DIR = Ask-Value "要把 TeacherOS clone 到哪裡？" $default
+  if ((Test-Path (Join-Path $global:THOS_DIR ".git")) -and -not (Is-DryRun)) {
+    Write-OK "已存在，改為更新：$global:THOS_DIR"
+    Run-Soft "git -C `"$global:THOS_DIR`" pull --ff-only origin main"
+    return
+  }
+  Run-Soft "New-Item -ItemType Directory -Force -Path (Split-Path `"$global:THOS_DIR`") | Out-Null"
+  if (Have gh) { Run-Soft "gh repo clone elliot200852-lab/waldorf-teacher-os `"$global:THOS_DIR`"" }
+  else { Run-Soft "git clone https://github.com/elliot200852-lab/waldorf-teacher-os.git `"$global:THOS_DIR`"" }
+  Write-OK "TeacherOS → $global:THOS_DIR"
+}
+
+# ── Layer 40：進入 workspace ────────────────────────────────
+function Enter-Workspace {
+  Write-Step "Layer 40 — 進入你的 workspace"
+  $acl = Join-Path $global:THOS_DIR "ai-core\acl.yaml"
+  if (Is-DryRun) {
+    Run-Soft "python `"$PSScriptRoot\lib\find_workspace.py`" `"$acl`" <你的Email>"
+    Run-Soft "git -C `"$global:THOS_DIR`" checkout workspace/Teacher_<你的姓名>"
+  } else {
+    $email = git config --global user.email
+    if ((Test-Path $acl) -and $email) {
+      $branch = (python "$PSScriptRoot\lib\find_workspace.py" $acl $email 2>$null)
+      if ($branch -and $branch -ne "main") {
+        Run-Soft "git -C `"$global:THOS_DIR`" fetch origin $branch"
+        Run-Soft "git -C `"$global:THOS_DIR`" checkout $branch"
+        Write-OK "已切到你的工作分支：$branch"
+      } elseif ($branch -eq "main") { Write-OK "你是管理員，留在 main。" }
+      else { Write-Warn2 "用 $email 在 acl.yaml 找不到對應老師（Email 不一致？）先留 main，請聯絡 David。" }
+    }
+  }
+  if (Test-Path (Join-Path $global:THOS_DIR "setup\start.ps1")) {
+    Run-Soft "Push-Location `"$global:THOS_DIR`"; .\setup\start.ps1; Pop-Location"
+  }
+  if (Test-Path (Join-Path $global:THOS_DIR "setup\install-hooks.py")) {
+    Run-Soft "python `"$global:THOS_DIR\setup\install-hooks.py`""
+  }
+}
+
+# ── Layer 90：選用 gws（最後才問）───────────────────────────
+function GWS-Optional {
+  Write-Step "Layer 90 —（選用）Google Workspace CLI"
+  if ((Have gws) -and -not (Is-DryRun)) { Write-OK "gws 已安裝"; return }
+  Write-Host "  gws 讓 AI 操作你的 Gmail / Drive / Calendar / Sheets / Docs（每位老師自建 OAuth）。"
+  if (Confirm-Yes "要現在安裝 gws 嗎？（之後仍需自行建立 OAuth 並 gws auth login）") {
+    Run-Soft "npm install -g @googleworkspace/cli"
+    Write-Info "之後： gws auth login --account 你的@gmail.com（見 THOS ai-core/reference/gws-cli-guide.md）"
+  } else { Write-Info "略過 gws。日後想用，重跑 bootstrap。" }
+}
+
+# ── 主流程 ──────────────────────────────────────────────────
+Install-BaseTools
+Setup-GitHubAccess
+Choose-AI
+Clone-TeacherOS
+Enter-Workspace
+GWS-Optional
+
+Write-Step "完成"
+Write-OK "TeacherOS 已就緒。"
+Write-Host ""
+Write-Host "  下一步："
+Write-Host "    1. cd `"$global:THOS_DIR`""
+Write-Host "    2. 開啟你的 AI 工具（$global:AI_CHOICE），對它說「開工」"
+Write-Host "    3. 系統會自動載入你的 workspace，你就能開始工作了。"
+Write-Host ""

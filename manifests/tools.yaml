@@ -1,0 +1,167 @@
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# TeacherOS Bootstrap — 工具清單（單一真相源 / SSOT）
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+#
+# 這份清單描述 TeacherOS 用得到的所有工具，以及在 macOS / Windows / Linux
+# 上各自的「安裝」「升級到最新」「檢查是否存在」指令。
+#
+# 可執行的真相在 layers/*.sh 與 layers/*.ps1（兩者必須與本檔保持一致）。
+# 本檔給人與 AI 閱讀；AI 在跑 AI-SETUP.md 時，以本檔判斷「該裝什麼、怎麼裝最新版」。
+#
+# required: true  → 沒有它 TeacherOS 無法運作，bootstrap 必裝
+# required: false → 選用；deferred: true 者一律留到最後、問過老師才裝
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+meta:
+  teacheros_repo: "elliot200852-lab/waldorf-teacher-os"   # 私有，clone 需 gh auth
+  teacheros_repo_https: "https://github.com/elliot200852-lab/waldorf-teacher-os.git"
+  default_clone_dir: "$HOME/TeacherOS/waldorf-teacher-os" # 可用 TEACHEROS_DIR 覆寫
+  windows_pkg_primary: "winget"
+  windows_pkg_fallback: "scoop"
+
+# ── Layer 10：基礎工具（必裝，全部裝最新版）──────────────────
+base_tools:
+
+  - id: git
+    name: Git
+    required: true
+    check: "git --version"
+    install:
+      macos:   "brew install git"
+      windows: "winget install --id Git.Git -e --accept-source-agreements --accept-package-agreements"
+      linux:   "sudo apt-get update && sudo apt-get install -y git"
+    upgrade:
+      macos:   "brew upgrade git || true"
+      windows: "winget upgrade --id Git.Git -e || true"
+      linux:   "sudo apt-get install -y --only-upgrade git || true"
+
+  - id: python3
+    name: Python 3 (3.8+)
+    required: true
+    check: "python3 --version"
+    install:
+      macos:   "brew install python"
+      windows: "winget install --id Python.Python.3.12 -e --accept-source-agreements --accept-package-agreements"
+      linux:   "sudo apt-get install -y python3 python3-pip"
+    upgrade:
+      macos:   "brew upgrade python || true"
+      windows: "winget upgrade --id Python.Python.3.12 -e || true"
+      linux:   "sudo apt-get install -y --only-upgrade python3 || true"
+    pip_deps: ["pyyaml"]   # TeacherOS 腳本與本 bootstrap 的 acl 解析需要
+
+  - id: node
+    name: Node.js + npm (LTS)
+    required: true
+    check: "node --version"
+    install:
+      macos:   "brew install node"
+      windows: "winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements"
+      linux:   "sudo apt-get install -y nodejs npm"
+    upgrade:
+      macos:   "brew upgrade node || true"
+      windows: "winget upgrade --id OpenJS.NodeJS.LTS -e || true"
+      linux:   "sudo apt-get install -y --only-upgrade nodejs npm || true"
+
+  - id: gh
+    name: GitHub CLI
+    required: true
+    note: "clone 私有 THOS repo、collaborator 流程都靠它；GitHub 存取的保底路徑"
+    check: "gh --version"
+    install:
+      macos:   "brew install gh"
+      windows: "winget install --id GitHub.cli -e --accept-source-agreements --accept-package-agreements"
+      linux:   "sudo apt-get install -y gh"
+    upgrade:
+      macos:   "brew upgrade gh || true"
+      windows: "winget upgrade --id GitHub.cli -e || true"
+      linux:   "sudo apt-get install -y --only-upgrade gh || true"
+
+  - id: pandoc
+    name: Pandoc (Markdown → Word)
+    required: true
+    note: "signin-sheet / bopomofo / beautify 等技能會用到"
+    check: "pandoc --version"
+    install:
+      macos:   "brew install pandoc"
+      windows: "winget install --id JohnMacFarlane.Pandoc -e --accept-source-agreements --accept-package-agreements"
+      linux:   "sudo apt-get install -y pandoc"
+    upgrade:
+      macos:   "brew upgrade pandoc || true"
+      windows: "winget upgrade --id JohnMacFarlane.Pandoc -e || true"
+      linux:   "sudo apt-get install -y --only-upgrade pandoc || true"
+
+# ── AI 代理工具（擇一；Layer 25）────────────────────────────
+ai_agents:
+
+  - id: claude-code
+    name: Claude Code (Anthropic)
+    for_ai: Claude
+    check: "claude --version"
+    install:
+      macos:   "curl -fsSL https://claude.ai/install.sh | bash"
+      linux:   "curl -fsSL https://claude.ai/install.sh | bash"
+      windows: "irm https://claude.ai/install.ps1 | iex"
+    install_fallback:
+      any: "npm install -g @anthropic-ai/claude-code"
+    auth: "claude  (首次啟動時瀏覽器登入)"
+    handoff_file: "CLAUDE.md"   # THOS repo 內已有，clone 後自動生效
+    github_mcp_optional: 'claude mcp add github -- npx -y @modelcontextprotocol/server-github'
+
+  - id: codex
+    name: OpenAI Codex CLI
+    for_ai: ChatGPT
+    check: "codex --version"
+    install:
+      any: "npm install -g @openai/codex"
+    install_fallback:
+      macos: "brew install codex"
+    auth: "codex  (依提示用 ChatGPT 帳號或 API key 登入)"
+    handoff_file: "AGENTS.md"   # THOS repo 內已有
+    github_mcp_optional: "在 ~/.codex/config.toml 加 [mcp_servers.github] 指向 @modelcontextprotocol/server-github"
+
+  - id: antigravity
+    name: Google Antigravity (Gemini agentic IDE)
+    for_ai: Gemini
+    note: "桌面 App，非 CLI；無法 npm 安裝"
+    check: "查 Applications / 開始功能表是否有 Antigravity"
+    install:
+      macos:   "brew install --cask antigravity  (若 cask 不存在則開 https://antigravity.google/ 手動下載)"
+      windows: "winget install Google.Antigravity  (若 ID 不存在則開 https://antigravity.google/ 手動下載)"
+    download_page: "https://antigravity.google/"
+    auth: "在 Antigravity App 內用 Google 帳號登入"
+    handoff_file: "GEMINI.md"   # THOS repo 內已有
+
+  - id: manual
+    name: 不指定 AI / 純手動
+    note: "只裝環境＋clone THOS，不裝任何 AI 工具；老師日後自行選 AI"
+
+# ── Layer 90：選用工具（DEFERRED — 留到最後、clone 之後才問老師）──
+deferred_tools:
+
+  - id: gws
+    name: Google Workspace CLI (gws)
+    required: false
+    deferred: true
+    note: "讓 AI 直接操作老師個人的 Gmail / Drive / Calendar / Sheets / Docs；每位老師自建 GCP OAuth，與 David 帳號分離。clone 完成後才問要不要設定。"
+    check: "gws --version"
+    install:
+      macos:   "brew install googleworkspace-cli   # 勿用 brew install gws（同名衝突）"
+      windows: "npm install -g @googleworkspace/cli"
+      linux:   "npm install -g @googleworkspace/cli"
+    auth: "gws auth login --account 你的@gmail.com  (見 THOS: ai-core/reference/gws-cli-guide.md)"
+
+  - id: gdrive-desktop
+    name: Google Drive for Desktop
+    required: false
+    deferred: true
+    note: "本機同步 Drive 資料夾；GUI App，手動下載安裝"
+    download_page: "https://www.google.com/drive/download/"
+
+  - id: nlm
+    name: NotebookLM CLI (nlm)
+    required: false
+    deferred: true
+    note: "結案歸檔到 NotebookLM 用；非日常必需"
+    check: "nlm --version"
+    install:
+      any: "見 THOS: setup/reference/notebooklm-setup.md"

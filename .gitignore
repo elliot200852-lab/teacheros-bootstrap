@@ -1,0 +1,39 @@
+# ── secrets / env ───────────────────────────────────────────
+*.env
+!*.env.example
+.env.local
+**/credentials*.json
+**/credentials*.enc
+**/*-key.json
+**/*service-account*.json
+*.pem
+*.token
+
+# ── OS / editor junk ─────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.idea/
+.vscode/
+
+# ── runtime / logs ───────────────────────────────────────────
+*.log
+.teacheros-bootstrap.state
+node_modules/
+__pycache__/
+*.pyc
+
+# ── binaries (this repo is scripts + markdown ONLY) ──────────
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.pdf
+*.zip
+*.dmg
+*.exe
+*.otf
+*.ttf
+*.mp4
+*.mp3
