@@ -10,6 +10,7 @@ set -uo pipefail
 
 TOS_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export TOS_HOME
+TOS_CLONE_FAILED=0      # layer 30 clone 失敗會設 1；結尾據此分支
 
 for arg in "$@"; do
   case "$arg" in
@@ -44,6 +45,26 @@ clone_teacheros             # Layer 30：clone 私有 THOS 到指定位置
 enter_workspace             # Layer 40：切到個人分支 + 跑 THOS 內建 setup
 gws_optional                # Layer 90：（最後才問）選用的 gws
 
+# ── 結尾：dry-run 一律成功；否則依 clone 結果分支 ──────────────
+if is_dryrun; then
+  step "完成（DRY-RUN）"
+  ok "以上為 dry-run，未實際變更系統。"
+  echo ""
+  exit 0
+fi
+
+if [ "${TOS_CLONE_FAILED:-0}" = "1" ]; then
+  step "尚未完成"
+  err "TeacherOS 尚未成功下載，安裝未完成。"
+  echo ""
+  echo "  最可能原因：還沒接受 GitHub 協作者邀請。"
+  echo "    1. 登入 GitHub（用管理員登記給你的帳號）"
+  echo "    2. 打開 https://github.com/elliot200852-lab/waldorf-teacher-os/invitations 按 Accept"
+  echo "    3. 重新執行本安裝指令"
+  echo ""
+  exit 1
+fi
+
 step "完成"
 ok "TeacherOS 已就緒。"
 echo ""
@@ -52,3 +73,4 @@ echo "    1. cd \"${THOS_DIR:-\$HOME/TeacherOS/waldorf-teacher-os}\""
 echo "    2. 開啟你的 AI 工具（${AI_CHOICE:-你選的 AI}），對它說「開工」"
 echo "    3. 系統會自動載入你的 workspace，你就能開始工作了。"
 echo ""
+exit 0

@@ -6,7 +6,7 @@ enter_workspace() {
   step "Layer 40 — 進入你的 workspace"
 
   if [ ! -d "$THOS_DIR/.git" ] && ! is_dryrun; then
-    warn "找不到 TeacherOS clone（${THOS_DIR}），略過。"
+    warn "找不到 TeacherOS clone（${THOS_DIR}）——上一步 clone 失敗，請見上方指引；本步驟略過。"
     return
   fi
 

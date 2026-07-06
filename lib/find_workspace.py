@@ -6,6 +6,15 @@
 """
 import sys
 
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, OSError):
+        import io
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+        sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
+
 def main():
     if len(sys.argv) < 3:
         sys.exit(2)
@@ -40,11 +49,9 @@ def main():
     elif folder.startswith("Codeowner_"):
         print("main")            # 管理員直接在 main
     else:
-        name = str(person.get("name", "")).split("（")[0].strip()
-        if name:
-            print("workspace/Teacher_" + name)
-        else:
-            sys.exit(1)
+        # 無 workspace 欄、Staff_、readers 等：沒有可靠分支 → 交回呼叫端走
+        # 「留在 main + 聯絡 David」路徑，絕不捏造不存在的分支。
+        sys.exit(1)
 
 if __name__ == "__main__":
     main()
