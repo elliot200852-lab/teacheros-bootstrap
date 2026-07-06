@@ -1,4 +1,4 @@
-# lib/detect-os.ps1 — 偵測 OS / 套件管理器（Windows 主路徑）
+﻿# lib/detect-os.ps1 — 偵測 OS / 套件管理器（Windows 主路徑）
 # 設定全域：$TOS_OS、$TOS_PKG、$TOS_ARCH
 
 function Detect-OS {

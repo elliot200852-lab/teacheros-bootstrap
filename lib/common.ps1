@@ -1,4 +1,4 @@
-# lib/common.ps1 — 共用工具函式（log / 詢問 / 冪等安裝）
+﻿# lib/common.ps1 — 共用工具函式（log / 詢問 / 冪等安裝）
 # 由 run.ps1 與 layers/*.ps1 以 dot-source 載入。
 
 $ErrorActionPreference = "Stop"

@@ -7,6 +7,8 @@
 # 確保 git → clone 本 repo → 交棒給 run.ps1（在同一個 PowerShell session 內）。
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 $ErrorActionPreference = "Stop"
+# 讓本 session（含之後呼叫磁碟上的 run.ps1）不被 PS 5.1 預設 Restricted 擋死
+try { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force } catch {}
 
 $RepoUrl = "https://github.com/elliot200852-lab/teacheros-bootstrap.git"
 $Dest = if ($env:TOS_BOOTSTRAP_DIR) { $env:TOS_BOOTSTRAP_DIR } else { Join-Path $HOME ".teacheros-bootstrap" }
