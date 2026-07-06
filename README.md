@@ -65,7 +65,7 @@ git clone https://github.com/elliot200852-lab/teacheros-bootstrap "$HOME\.teache
 
 ## 重要前提
 - 你的 **git Email 必須與管理員（David）登記給你的 Email 一致**，系統才對得到你的 workspace。
-- 你需要先被加入 TeacherOS 名單並接受 GitHub 協作者邀請（會收到 GitHub 的 email）。
+- 你需要先被加入 TeacherOS 名單並**接受 GitHub 協作者邀請**（會收到 GitHub 的 email）。若信箱找不到邀請信，直接開 <https://github.com/elliot200852-lab/waldorf-teacher-os/invitations> 按 Accept 即可；**沒接受邀請 → clone 會出現 `Repository not found`**。
 - TeacherOS 主庫私有；clone 時用 `gh auth login` 取得存取權。
 
 ---

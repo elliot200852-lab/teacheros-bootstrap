@@ -10,6 +10,12 @@ gws_optional() {
     return
   fi
 
+  # 非互動（但非 dry-run）一律跳過選用的 gws，不自動安裝
+  if is_noninteractive && ! is_dryrun; then
+    info "非互動模式：略過選用的 gws（日後想用可重跑 bootstrap）。"
+    return
+  fi
+
   echo "  gws 讓 AI 能直接操作你個人的 Gmail / Drive / Calendar / Sheets / Docs。"
   echo "  每位老師自建 GCP OAuth，與 David 的帳號完全分離。可現在裝，也可日後再說。"
   if confirm "要現在安裝 gws 嗎？（之後仍需自行建立 OAuth 並 gws auth login）"; then

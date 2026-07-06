@@ -36,6 +36,10 @@ if ! command -v git >/dev/null 2>&1; then
     echo "  請先安裝 git 後重試：https://git-scm.com/downloads"
     exit 1
   fi
+elif ! git --version >/dev/null 2>&1; then
+  # git 指令存在但無法執行 → macOS Xcode 命令列工具尚未真正安裝（stub）
+  echo "  注意：偵測到 git 但無法執行，macOS 可能尚未安裝「命令列開發者工具」。"
+  echo "  螢幕會跳出「安裝命令列開發者工具」視窗，請按「安裝」並等它完成後，重新執行本指令。"
 fi
 
 # ── clone 或更新本 bootstrap repo ────────────────────────────

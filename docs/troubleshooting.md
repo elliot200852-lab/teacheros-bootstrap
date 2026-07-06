@@ -9,6 +9,10 @@
 TeacherOS 是私有庫，要先登入：`gh auth login --git-protocol https --web`（用瀏覽器）。
 登入後重跑。**不要**改 remote 成 SSH、不要建金鑰（TeacherOS 一律 HTTPS）。
 
+**已登入卻仍出現 `Repository not found`** ＝ 極可能還沒接受協作者邀請。
+請登入 GitHub 後打開 <https://github.com/elliot200852-lab/waldorf-teacher-os/invitations> 按 **Accept**，
+接受後重新執行本安裝即可（若信箱找不到邀請信，直接開這個連結也能接受）。
+
 ## Windows：`irm ... | iex` 沒反應 / 被擋
 - 用 **PowerShell**（不是 cmd）。若被執行原則擋下：
   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`

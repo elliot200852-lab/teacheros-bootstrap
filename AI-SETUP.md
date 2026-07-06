@@ -6,6 +6,16 @@
 
 ---
 
+## 前置條件（開始前先確認）
+
+使用者**必須已接受 `waldorf-teacher-os` 的 GitHub 協作者邀請**，clone 才會成功。
+若在 clone 階段（Layer 30）看到 `Repository not found`——即使已完成 `gh auth login`——
+最可能就是尚未接受邀請。請引導使用者：登入 GitHub → 打開
+<https://github.com/elliot200852-lab/waldorf-teacher-os/invitations> → 按 **Accept** →
+接受後重新執行本安裝。（信箱找不到邀請信時，直接開這個連結也能接受。）
+
+---
+
 ## 你的任務（給 AI）
 
 你要讓「一位新使用者」從一台幾乎空白的電腦，走到「能在自己的 TeacherOS workspace 裡工作」。
