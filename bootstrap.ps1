@@ -1,4 +1,4 @@
-﻿# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # TeacherOS Bootstrap — Windows 一行入口（irm | iex 安全）
 #
 #   irm https://raw.githubusercontent.com/elliot200852-lab/teacheros-bootstrap/main/bootstrap.ps1 | iex
