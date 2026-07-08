@@ -31,7 +31,7 @@ enter_workspace() {
     fi
   fi
 
-  # 跑 THOS 內建環境設定（quick-start 會用 git email 自動建立 environment.env）+ 裝 git hooks
+  # 跑 THOS 內建環境設定（setup/start.sh，其內部再串 quick-start 用 git email 建立 environment.env）+ 裝 git hooks
   if is_dryrun; then
     run_soft "( cd '$THOS_DIR' && bash setup/start.sh )"
     run_soft "( cd '$THOS_DIR' && python3 setup/install-hooks.py )"

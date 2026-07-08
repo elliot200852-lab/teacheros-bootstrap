@@ -23,6 +23,15 @@ function Refresh-Path {
   $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
 }
 
+# 偵測「真 Python」：全新 Win10/11 內建 Microsoft Store 的 python.exe stub，
+# 落在 \WindowsApps\，Get-Command 找得到但一執行就彈 Store 視窗、根本不是 Python。
+# 通用 Have python 會被它誤判為已安裝 → 跳過安裝 → 之後 python -m pip 靜默失敗。
+# 故：python 指令存在且來源不在 \WindowsApps\ 才算真的裝好。
+function Have-RealPython {
+  $c = Get-Command python -ErrorAction SilentlyContinue
+  return [bool]($c -and $c.Source -and ($c.Source -notlike "*\WindowsApps\*"))
+}
+
 Detect-OS
 if (Is-DryRun) { Write-Warn2 "DRY-RUN 模式：以下只是「會執行的指令」，不會真的動到系統。" }
 Write-Step "TeacherOS Bootstrap — 偵測到 $global:TOS_OS"
@@ -44,16 +53,52 @@ function Ensure-Tool-Win($name, $cmd, $wingetId, $scoopName = $null) {
   }
 }
 
+# Python 要特別處理：不能用通用 Have python（會被 WindowsApps stub 騙過）。
+# 用 Have-RealPython 判斷真安裝；stub 或未裝一律走安裝路徑（與 Ensure-Tool-Win 同機制、冪等）。
+function Ensure-Python-Win {
+  if (Is-DryRun) {
+    Write-Info "安裝 Python 3（最新版）…"
+    Run-Soft "winget install --id Python.Python.3.12 -e --accept-source-agreements --accept-package-agreements"
+    return
+  }
+  if (Have-RealPython) {
+    Write-OK "Python 3 已安裝（嘗試升級到最新）"
+    if (Have winget) {
+      Run-Soft "winget upgrade --id Python.Python.3.12 -e --accept-source-agreements --accept-package-agreements"
+    }
+    return
+  }
+  if (Have python) { Write-Warn2 "偵測到 Microsoft Store 的 python.exe stub（非真 Python），改安裝真正的 Python 3。" }
+  Write-Info "安裝 Python 3（最新版）…"
+  if (Have winget)    { Run-Soft "winget install --id Python.Python.3.12 -e --accept-source-agreements --accept-package-agreements" }
+  elseif (Have scoop) { Run-Soft "scoop install python" }
+  else                { Write-Warn2 "無套件管理器，請手動安裝 Python 3：https://www.python.org/downloads/" }
+  Refresh-Path
+  if (-not (Have-RealPython)) {
+    Write-Err2 "Python 安裝後仍偵測不到真 Python（Store stub 可能仍搶在 PATH 前面）。"
+    Write-Warn2 "請開「設定 → 應用程式 → 進階應用程式設定 → 應用程式執行別名」關閉 python.exe / python3.exe 的別名；或手動執行 winget install --id Python.Python.3.12 -e，重開終端機後再重跑本安裝。"
+  }
+}
+
 function Install-BaseTools {
   Write-Step "Layer 10 — 基礎工具（裝最新版）"
   Ensure-Tool-Win "Git"        "git"    "Git.Git"                 "git"
-  Ensure-Tool-Win "Python 3"   "python" "Python.Python.3.12"      "python"
+  Ensure-Python-Win
   Ensure-Tool-Win "Node.js"    "node"   "OpenJS.NodeJS.LTS"       "nodejs-lts"
   Ensure-Tool-Win "GitHub CLI" "gh"     "GitHub.cli"              "gh"
   Ensure-Tool-Win "Pandoc"     "pandoc" "JohnMacFarlane.Pandoc"   "pandoc"
   Refresh-Path   # 讓剛裝好的 python / gh / node 在本 session 立即可用
-  Write-Info "Python 套件：pyyaml"
-  Run-Soft "python -m pip install --upgrade pyyaml"
+  # pyyaml 是 find_workspace.py 的相依；只在真 Python 可用時裝，失敗不得靜默。dry-run 照印。
+  if (Is-DryRun) {
+    Write-Info "Python 套件：pyyaml"
+    Run-Soft "python -m pip install --upgrade pyyaml"
+  } elseif (Have-RealPython) {
+    Write-Info "Python 套件：pyyaml"
+    Run-Soft "python -m pip install --upgrade pyyaml"
+  } else {
+    Write-Err2 "偵測不到可用的真 Python，略過 pyyaml 安裝——workspace 自動對應（find_workspace.py）會失敗。"
+    Write-Warn2 "請依上方指引裝好真 Python 後重跑本安裝，或手動執行 python -m pip install --upgrade pyyaml。"
+  }
 }
 
 # ── Layer 20：GitHub 存取 ───────────────────────────────────
