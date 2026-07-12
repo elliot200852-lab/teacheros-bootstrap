@@ -37,27 +37,38 @@ if (Is-DryRun) { Write-Warn2 "DRY-RUN 模式：以下只是「會執行的指令
 Write-Step "TeacherOS Bootstrap — 偵測到 $global:TOS_OS"
 Ensure-PkgManager
 
-# ── Layer 10：基礎工具（裝/升到最新）────────────────────────
-function Ensure-Tool-Win($name, $cmd, $wingetId, $scoopName = $null) {
+# ── Layer 10：基礎工具（一個一個裝，一次只下載一個）──────────
+# 共 6 個依賴：git / python / node / gh / pandoc / pyyaml；逐一下載、裝完驗證才進下一個。
+$global:TOS_BASE_TOOL_TOTAL = 6
+
+function Ensure-Tool-Win($idx, $name, $cmd, $wingetId, $scoopName = $null) {
+  Write-Step "基礎工具 [$idx/$global:TOS_BASE_TOOL_TOTAL] — $name"
   if ((Have $cmd) -and -not (Is-DryRun)) {
     Write-OK "$name 已安裝（嘗試升級到最新）"
     if (Get-Command winget -ErrorAction SilentlyContinue) {
       Run-Soft "winget upgrade --id $wingetId -e --accept-source-agreements --accept-package-agreements"
     }
   } else {
-    Write-Info "安裝 $name（最新版）…"
+    Write-Info "下載並安裝 $name（最新版）…"
     if (Have winget)               { Run-Soft "winget install --id $wingetId -e --accept-source-agreements --accept-package-agreements" }
     elseif ($scoopName -and (Have scoop)) { Run-Soft "scoop install $scoopName" }
     elseif (Is-DryRun)             { Run-Soft "winget install --id $wingetId -e --accept-source-agreements --accept-package-agreements" }
     else                           { Write-Warn2 "無套件管理器，請手動安裝 $name" }
+  }
+  # 裝完立即驗證：確認這一個就緒，才進下一個下載（真正「一次一個」）。
+  if (-not (Is-DryRun)) {
+    Refresh-Path
+    if (Have $cmd) { Write-OK "$name 就緒。" }
+    else           { Write-Warn2 "$name 安裝後仍偵測不到（可能需重開終端機刷新 PATH）；先繼續下一個。" }
   }
 }
 
 # Python 要特別處理：不能用通用 Have python（會被 WindowsApps stub 騙過）。
 # 用 Have-RealPython 判斷真安裝；stub 或未裝一律走安裝路徑（與 Ensure-Tool-Win 同機制、冪等）。
 function Ensure-Python-Win {
+  Write-Step "基礎工具 [2/$global:TOS_BASE_TOOL_TOTAL] — Python 3"
   if (Is-DryRun) {
-    Write-Info "安裝 Python 3（最新版）…"
+    Write-Info "下載並安裝 Python 3（最新版）…"
     Run-Soft "winget install --id Python.Python.3.12 -e --accept-source-agreements --accept-package-agreements"
     return
   }
@@ -69,7 +80,7 @@ function Ensure-Python-Win {
     return
   }
   if (Have python) { Write-Warn2 "偵測到 Microsoft Store 的 python.exe stub（非真 Python），改安裝真正的 Python 3。" }
-  Write-Info "安裝 Python 3（最新版）…"
+  Write-Info "下載並安裝 Python 3（最新版）…"
   if (Have winget)    { Run-Soft "winget install --id Python.Python.3.12 -e --accept-source-agreements --accept-package-agreements" }
   elseif (Have scoop) { Run-Soft "scoop install python" }
   else                { Write-Warn2 "無套件管理器，請手動安裝 Python 3：https://www.python.org/downloads/" }
@@ -81,19 +92,21 @@ function Ensure-Python-Win {
 }
 
 function Install-BaseTools {
-  Write-Step "Layer 10 — 基礎工具（裝最新版）"
-  Ensure-Tool-Win "Git"        "git"    "Git.Git"                 "git"
-  Ensure-Python-Win
-  Ensure-Tool-Win "Node.js"    "node"   "OpenJS.NodeJS.LTS"       "nodejs-lts"
-  Ensure-Tool-Win "GitHub CLI" "gh"     "GitHub.cli"              "gh"
-  Ensure-Tool-Win "Pandoc"     "pandoc" "JohnMacFarlane.Pandoc"   "pandoc"
+  Write-Step "Layer 10 — 基礎工具（一個一個裝，一次只下載一個）"
+  Write-Info "共 $global:TOS_BASE_TOOL_TOTAL 個依賴工具，會逐一下載安裝，不會一次全部塞下來。"
+  Ensure-Tool-Win 1 "Git"        "git"    "Git.Git"                 "git"
+  Ensure-Python-Win                                                          # [2/6]
+  Ensure-Tool-Win 3 "Node.js"    "node"   "OpenJS.NodeJS.LTS"       "nodejs-lts"
+  Ensure-Tool-Win 4 "GitHub CLI" "gh"     "GitHub.cli"              "gh"
+  Ensure-Tool-Win 5 "Pandoc"     "pandoc" "JohnMacFarlane.Pandoc"   "pandoc"
   Refresh-Path   # 讓剛裝好的 python / gh / node 在本 session 立即可用
-  # pyyaml 是 find_workspace.py 的相依；只在真 Python 可用時裝，失敗不得靜默。dry-run 照印。
+  # 第 6 個：pyyaml（find_workspace.py 的相依）——同樣自成一步，最後才下載。只在真 Python 可用時裝，失敗不得靜默。dry-run 照印。
+  Write-Step "基礎工具 [6/$global:TOS_BASE_TOOL_TOTAL] — Python 套件 pyyaml"
   if (Is-DryRun) {
-    Write-Info "Python 套件：pyyaml"
+    Write-Info "下載並安裝 pyyaml…"
     Run-Soft "python -m pip install --upgrade pyyaml"
   } elseif (Have-RealPython) {
-    Write-Info "Python 套件：pyyaml"
+    Write-Info "下載並安裝 pyyaml…"
     Run-Soft "python -m pip install --upgrade pyyaml"
   } else {
     Write-Err2 "偵測不到可用的真 Python，略過 pyyaml 安裝——workspace 自動對應（find_workspace.py）會失敗。"
